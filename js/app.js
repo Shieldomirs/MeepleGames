@@ -405,6 +405,16 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('submit', (ev) => ev.preventDefault());
 document.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; if (ev.target.id === 'sq') $('#hits button')?.click(); if (ev.target.id === 'q') ev.target.blur(); });
 
+async function freshen() {
+  if (tg.tab.get('mg_fresh')) return false;
+  try {
+    const own = ['app', 'config', 'covers', 'data', 'icons', 'pick', 'tg'].map((f) => `js/${f}.js`);
+    const all = await Promise.all([...own, 'css/app.css', 'data/games.csv', location.pathname].map((u) => fetch(u, { cache: 'reload' })));
+    if (all.some((r) => !r.ok)) return false;
+    tg.tab.set('mg_fresh', '1'); if (!tg.tab.get('mg_fresh')) return false;
+    location.reload(); return true;
+  } catch { return false; }
+}
 async function boot() {
   view.innerHTML = `<div class="wait" role="status"><span class="hop">${guide('hello')}</span><p>Раскладываю игры…</p></div>`;
   try {
@@ -431,6 +441,8 @@ async function boot() {
     show();
   } catch (e) {
     console.error(e);
+    // Файлы скачались, но не подошли друг к другу: браузер держит старый код. Обновляем его и один раз открываемся заново.
+    if (await freshen()) return;
     view.innerHTML = `<div class="page">${empty('lost', 'Не получилось загрузить игры', 'Проверьте интернет и попробуйте ещё раз.', '<button class="btn dark" id="retry">Повторить</button>')}</div>`;
     $('#retry').onclick = boot;
   }
