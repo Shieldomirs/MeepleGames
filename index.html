@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meeple Games</title>
+  <meta name="description" content="Подберёт настольные игры на вечер: под вашу компанию, время и настроение.">
+  <meta name="theme-color" content="#fff9f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Meeple Games: во что сыграть сегодня?">
+  <meta property="og:description" content="Пять вопросов, и вечер из трёх настолок готов.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/golostext-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800&family=Unbounded:wght@600&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="view" tabindex="-1"><div class="wait" role="status"><span class="hop"></span><p>Раскладываю игры…</p></div></main>
+  <nav id="tabs" aria-label="Разделы" hidden></nav>
+  <dialog id="sheet"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Приложению нужен JavaScript. Включите его и обновите страницу.</noscript>
+</body>
+</html>
