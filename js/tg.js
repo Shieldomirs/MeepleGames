@@ -14,9 +14,19 @@ export async function start() {
   if (has('7.7')) app.disableVerticalSwipes();
   document.documentElement.classList.add('tg');
 }
+// Тема. Пока человек не выбрал свою, берём ту, что стоит в телефоне или в Telegram.
+const night = matchMedia('(prefers-color-scheme: dark)');
+let chosen = '';
+const natural = () => app?.colorScheme || (night.matches ? 'dark' : 'light');
+export const theme = () => chosen || natural();
+export function setTheme(next) { chosen = next === natural() ? '' : next; paint(); return chosen; }
+export const useTheme = (saved) => { chosen = ['light', 'dark'].includes(saved) ? saved : ''; paint(); };
+night.addEventListener?.('change', () => paint());
+
 function paint() {
-  document.documentElement.dataset.theme = app.colorScheme;
-  const bg = app.colorScheme === 'dark' ? '#171513' : '#fff9f0';
+  const now = theme(), bg = now === 'dark' ? '#171513' : '#fff9f0', root = document.documentElement;
+  if (app || chosen) root.dataset.theme = now; else delete root.dataset.theme;
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = bg; });
   if (has('6.1')) { app.setHeaderColor(has('6.9') ? bg : 'bg_color'); app.setBackgroundColor(bg); }
 }
 
@@ -41,16 +51,28 @@ export async function share(text, url) {
   try { await navigator.clipboard.writeText(`${text}\n${url}`); return 'copied'; } catch { return 'failed'; }
 }
 
-// Память: облако Telegram, чтобы вечера были и на телефоне, и на компьютере. Копия всегда лежит на устройстве.
-const local = { get(k) { try { return localStorage.getItem(`mg_${k}`); } catch { return null; } }, set(k, v) { try { localStorage.setItem(`mg_${k}`, v); return true; } catch { return false; } } };
+// Память: облако Telegram, чтобы оценки и вечера были и на телефоне, и на компьютере. Копия всегда лежит на устройстве.
+// Если облако не приняло запись (нет сети), помечаем её: при следующем открытии берём копию с устройства и отправляем снова.
+const local = {
+  get(k) { try { return localStorage.getItem(`mg_${k}`); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem(`mg_${k}`) : localStorage.setItem(`mg_${k}`, v); return true; } catch { return false; } },
+};
+const toCloud = (key, raw) => new Promise((done) => {
+  local.set(`wait_${key}`, '1'); const late = setTimeout(() => done(false), 3000);
+  app.CloudStorage.setItem(key, raw, (err) => { clearTimeout(late); if (!err && local.get(key) === raw) local.set(`wait_${key}`, null); done(!err); });
+});
 export async function read(key, fallback) {
-  let raw = null;
-  if (has('6.9')) raw = await new Promise((done) => { app.CloudStorage.getItem(key, (err, v) => done(err ? null : v)); setTimeout(() => done(null), 2500); });
-  raw = raw || local.get(key);
+  let raw = null; const mine = local.get(key);
+  if (has('6.9')) {
+    if (mine && local.get(`wait_${key}`)) { raw = mine; toCloud(key, mine); }
+    else raw = await new Promise((done) => { app.CloudStorage.getItem(key, (err, v) => done(err ? null : v)); setTimeout(() => done(null), 2500); });
+  }
+  raw = raw || mine;
   try { return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
 }
-export function write(key, value) {
+export async function write(key, value) {
   const raw = JSON.stringify(value), kept = local.set(key, raw);
-  if (!has('6.9')) return Promise.resolve(kept);
-  return new Promise((done) => { app.CloudStorage.setItem(key, raw, (err) => done(!err || kept)); setTimeout(() => done(kept), 3000); });
+  // В обычном браузере просим не стирать память, когда на устройстве мало места.
+  if (!app && kept && ['evenings', 'rates', 'marks'].includes(key)) navigator.storage?.persist?.().catch(() => {});
+  return has('6.9') ? (await toCloud(key, raw)) || kept : kept;
 }

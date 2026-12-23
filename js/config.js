@@ -4,6 +4,8 @@ export const CONFIG = {
   bot: '',
   // База игр. Можно поставить ссылку на Google Таблицу, опубликованную как CSV.
   games: 'data/games.csv',
+  // Фотографии: код игры → снимки, авторы и лицензии. Собирает tools/photos.py.
+  photos: 'data/photos.json',
   // Клубы: код из QR-ссылки → папка с данными.
   clubs: { demo: 'data/clubs/demo/club.json' },
 };

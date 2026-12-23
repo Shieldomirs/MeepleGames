@@ -1,5 +1,6 @@
 // Таблицы: база игр и данные клуба. Разделитель (; или ,) определяется сам, поэтому годится и файл из Excel, и ссылка на Google Таблицу.
 import { CONFIG } from './config.js';
+import { AXES, MOODS, MOOD_AXIS, GENRE_NAMES } from './pick.js';
 
 export function parseTable(text) {
   text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -23,15 +24,24 @@ const LEVEL = { 'лёгкая': 1, 'легкая': 1, 'средняя': 2, 'сл
 export const LEVEL_NAME = ['', 'Лёгкая', 'Средняя', 'Сложная'];
 const range = (s) => { const [a, b = a] = String(s).split(/[-–]/).map(Number); return [a, b]; };
 
+const list = (s) => (s || '').split(/\s*,\s*/).filter(Boolean);
+const STEP = { 'мало': 1, 'средне': 2, 'много': 3 };
+// Настроения не пишем в таблицу отдельно: чего в игре много, про то она и есть.
+function moodsOf(s) {
+  const order = [...MOODS].sort((a, b) => s[MOOD_AXIS[b]] - s[MOOD_AXIS[a]]), strong = order.filter((m) => s[MOOD_AXIS[m]] === 3);
+  return strong.length ? strong : order.slice(0, 1);
+}
+
 export function toGame(r) {
+  const s = Object.fromEntries(AXES.map(([k, name]) => [k, STEP[(r[name] || '').toLowerCase()] || 1]));
   const min = +r['От'], max = +r['До'], best = r['Лучше'] ? range(r['Лучше']) : [min, max];
   return {
     id: +r['Код'], title: r['Игра'], orig: r['Оригинал'], min, max, best, tmin: +r['Мин'], tmax: +r['Макс'], level: LEVEL[r['Сложность'].toLowerCase()] || 2,
-    moods: r['Настроение'].toLowerCase().split(/\s*,\s*/).filter(Boolean), rules: +r['Правила'] || 5, pitch: r['Коротко'], about: r['Описание'], yes: r['Подойдёт'], no: r['Не подойдёт'], tip: r['Совет'],
+    s, moods: moodsOf(s), genres: list(r['Жанры']).filter((g) => GENRE_NAMES.includes(g)), minis: /^да/i.test(r['Миниатюры'] || ''), photos: [], rules: +r['Правила'] || 5, pitch: r['Коротко'], about: r['Описание'], yes: r['Подойдёт'], no: r['Не подойдёт'], tip: r['Совет'],
   };
 }
 // Строка с ошибкой не должна ронять приложение: пропускаем её, а про ошибку скажет tools/check.py.
-export const goodGame = (g) => g.id && g.title && g.min <= g.max && g.tmin <= g.tmax && g.moods.length;
+export const goodGame = (g) => g.id && g.title && g.min <= g.max && g.tmin <= g.tmax && g.genres.length;
 
 async function get(url, kind = 'text') {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -39,7 +49,10 @@ async function get(url, kind = 'text') {
   return res[kind]();
 }
 
-export const loadGames = async () => parseTable(await get(CONFIG.games)).map(toGame).filter(goodGame);
+export async function loadGames() {
+  const [table, photos] = await Promise.all([get(CONFIG.games), get(CONFIG.photos, 'json').catch(() => ({}))]);
+  return parseTable(table).map(toGame).filter(goodGame).map((g) => ({ ...g, photos: photos[g.id] || [] }));
+}
 
 export async function loadClub(code, games) {
   if (!CONFIG.clubs[code]) return null;
@@ -81,10 +94,11 @@ export function search(games, query) {
   const raw = query.toLowerCase().trim(); if (!raw) return games;
   const score = (g, qn) => {
     const title = norm(g.title), orig = norm(g.orig || ''), words = `${title} ${orig}`.split(' ');
+    if (title === qn || orig === qn) return 6;
     if (title.startsWith(qn) || orig.startsWith(qn)) return 5;
     if (words.some((w) => w.startsWith(qn))) return 4;
     if (title.includes(qn) || orig.includes(qn)) return 3;
-    if (g.moods.some((m) => norm(m).startsWith(qn))) return 2;
+    if ([...g.moods, ...g.genres].some((m) => norm(m).startsWith(qn)) || (g.minis && qn.length > 3 && ['миниатюры', 'фигурки'].some((m) => m.startsWith(qn)))) return 2;
     if (qn.length > 3 && words.some((w) => near(w.slice(0, qn.length), qn) || near(w, qn))) return 1;
     return 0;
   };

@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MOODS = {"поржать", "атмосферно", "подумать", "дуэль", "хаос", "кооператив"}
+GENRES = {"Стратегия", "Евро", "Приключение", "Карточная", "Колодострой", "Война", "Экономика", "Детектив", "Блеф и роли", "Вечеринка", "Слова", "Логика", "Ловкость", "Семейная"}
+SCORES = ("Смех", "Атмосфера", "Раздумья", "Дуэль", "Хаос", "Вместе", "Удача", "Вредность")
 LEVELS = {"лёгкая", "легкая", "средняя", "сложная"}
 DAYS = {"понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"}
 problems = []
@@ -41,7 +42,12 @@ for n, g in enumerate(games, 2):
     if a > b: bad(games_file, n, f"«{g['Игра']}»: время от {a} до {b}")
     if g["Лучше"] and not all(lo <= int(x) <= hi for x in re.findall(r"\d+", g["Лучше"])): bad(games_file, n, f"«{g['Игра']}»: лучший состав {g['Лучше']} вне {lo}–{hi}")
     if g["Сложность"].lower() not in LEVELS: bad(games_file, n, f"«{g['Игра']}»: сложность «{g['Сложность']}»")
-    if extra := {m.strip().lower() for m in g["Настроение"].split(",")} - MOODS: bad(games_file, n, f"«{g['Игра']}»: не знаю настроение {extra}")
+    if not g["Жанры"]: bad(games_file, n, f"«{g['Игра']}»: не указан жанр")
+    elif extra := {x.strip() for x in g["Жанры"].split(",")} - GENRES: bad(games_file, n, f"«{g['Игра']}»: не знаю жанр {extra}")
+    if g["Миниатюры"].lower() not in ("да", "нет"): bad(games_file, n, f"«{g['Игра']}»: в колонке «Миниатюры» нужно да или нет")
+    for k in SCORES:
+        if g[k].lower() not in ("мало", "средне", "много"): bad(games_file, n, f"«{g['Игра']}»: в колонке «{k}» нужно мало, средне или много, а стоит «{g[k]}»")
+    if hi == 2 and "много" not in (g["Дуэль"].lower(), g["Вместе"].lower()): bad(games_file, n, f"«{g['Игра']}»: игра только на двоих, а ни «Дуэль», ни «Вместе» не «много»")
     for k in ("Коротко", "Описание", "Подойдёт", "Не подойдёт"):
         if not g[k]: bad(games_file, n, f"«{g['Игра']}»: пустая колонка «{k}»")
 
@@ -60,4 +66,12 @@ for club_file in sorted((ROOT / "data/clubs").glob("*/club.json")):
             if r["Когда"].lower() not in DAYS and not re.fullmatch(r"\d{4}-\d\d-\d\d", r["Когда"]): bad(path, n, f"дата «{r['Когда']}»: нужен день недели или 2027-01-15")
             if not re.fullmatch(r"\d{1,2}:\d\d", r["Время"]): bad(path, n, f"время «{r['Время']}»: нужно 19:00")
 
-print("\n".join(problems) or f"Всё в порядке: {len(games)} игр."); sys.exit(bool(problems))
+photos = json.loads((ROOT / "data/photos.json").read_text(encoding="utf-8")) if (ROOT / "data/photos.json").exists() else {}
+for code, shots in photos.items():
+    if int(code) not in ids: problems.append(f"data/photos.json: игры с кодом {code} нет")
+    for s in shots:
+        if not (ROOT / "photos" / s["f"]).exists(): problems.append(f"data/photos.json: нет файла photos/{s['f']}")
+        if not (s["by"] and s["lic"] and s["page"].startswith("https://")): problems.append(f"data/photos.json: у {s['f']} не указан автор или лицензия")
+    if not (ROOT / f"photos/s/{code}.webp").exists(): problems.append(f"data/photos.json: нет превью photos/s/{code}.webp")
+
+print("\n".join(problems) or f"Всё в порядке: {len(games)} игр, {sum(map(len, photos.values()))} фото."); sys.exit(bool(problems))

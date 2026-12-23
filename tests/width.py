@@ -5,8 +5,8 @@ import sys
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5191"
-ROUTES = ["", "quiz", "catalog", "saved", "game/10", "game/34", "game/67", "game/15", "evening/8_240_1_0_3_w17-m33-l22", "evening/4_90_1_0_1_w17-m72-l22", "events", "prices", "staff/17-72-22-34-15", "нет"]
-FIND = """w => { const out = []; for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(); if (r.width && r.right > w + 1 && !e.closest('.shelfrow, .filters, svg')) out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.right)); } return [document.documentElement.scrollWidth, out.slice(0, 3)] }"""
+ROUTES = ["", "quiz", "catalog", "saved", "game/10", "game/34", "game/67", "game/15", "game/81", "game/210", "how", "evening/8_240_1_0_3_w17-m33-l22", "evening/4_90_1_0_1_w17-m72-l22", "events", "prices", "staff/17-72-22-34-15", "нет"]
+FIND = """w => { const out = []; for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(); if (r.width && r.right > w + 1 && !e.closest('.shelfrow, .filters, .strip, .viewer, svg')) out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.right)); } return [document.documentElement.scrollWidth, out.slice(0, 3)] }"""
 
 
 async def walk(browser, width, start, fonts):
@@ -21,7 +21,7 @@ async def walk(browser, width, start, fonts):
         full, wide = await page.evaluate(FIND, width)
         if full > width or wide:
             bad += 1; print(f"✗ {width}px{'' if fonts else ' без Google Fonts'} /{r}: {full}px {wide}")
-        for el in ("[data-act=swap]", "[data-act=join]"):
+        for el in ("[data-act=swap]", "[data-act=join]", "[data-act=why]", "[data-act=allfilters]", "[data-act=photo]"):
             if await page.locator(el).count():
                 await page.evaluate("s => document.querySelector(s).click()", el); full, wide = await page.evaluate(FIND, width)
                 if full > width or wide:

@@ -158,8 +158,28 @@ const G = {
   79: ['#7fa3b8', 'g', 'sad', '', IT.torch, BACK.snow], 80: ['p', 'v', 'wow', '', IT.pencil, BACK.sheet],
 };
 
-export function cover(code, wide = false) {
-  const [bg, body, face, hat, item, back] = G[code] || ['c', 'o', 'glad', '', IT.dice, ''];
+// У новых игр обложка собирается сама: фон, шапка и предмет берутся из набора жанра, а код игры выбирает сочетание.
+const KIT = {
+  'Стратегия': [['crown', 'wreath', 'top', 'beret'], ['hammer', 'coins', 'letter', 'hex'], ['castle', 'hexes', 'island', 'hill']], 'Евро': [['hard', 'leaf', 'kasa', 'cap', 'beret'], ['wheat', 'hammer', 'coins', 'sheep', 'bag'], ['hill', 'trees', 'tiles', 'waves']],
+  'Приключение': [['pith', 'wizard', 'hood', 'cowboy', 'viking'], ['torch', 'sword', 'key', 'bag'], ['castle', 'web', 'trees', 'desert']], 'Карточная': [['jester', 'top', 'bow', 'cone'], ['cards', 'card'], ['cards', 'stars', 'salute']],
+  'Колодострой': [['wizard', 'turban', 'antenna'], ['cards', 'wand', 'gem'], ['stars', 'cards', 'planet']], 'Война': [['viking', 'knight', 'band', 'spikes'], ['sword', 'shield', 'bomb'], ['castle', 'fire', 'hill', 'boom']],
+  'Экономика': [['top', 'hard', 'fedora'], ['coins', 'coin', 'bag', 'letter'], ['city', 'rails', 'waves']], 'Детектив': [['fedora', 'cap', 'hood'], ['lens', 'letter', 'key', 'camera'], ['door', 'city', 'maze', 'marks']],
+  'Блеф и роли': [['bandit', 'hood', 'fedora'], ['skull', 'letter', 'cards'], ['moon', 'marks', 'door']], 'Вечеринка': [['cone', 'jester', 'beret'], ['mic', 'talk', 'beer', 'sand'], ['salute', 'boom', 'stars']],
+  'Слова': [['beret', 'bow', 'cone'], ['talk', 'pencil', 'letter', 'sand'], ['words', 'sheet', 'marks']], 'Логика': [['', 'antenna', 'cap'], ['tile', 'hex', 'block', 'domino'], ['tiles', 'hexes', 'maze', 'patch']],
+  'Ловкость': [['band', 'cap', 'cat'], ['block', 'sand', 'apple'], ['boom', 'tower', 'stars']], 'Семейная': [['leaf', 'bow', 'cat', 'cap'], ['dice', 'apple', 'flower', 'sheep', 'bird'], ['sun', 'hill', 'trees', 'waves']],
+};
+const PAINT = [['t', 'y'], ['g', 'w'], ['v', 'y'], ['b', 'o'], ['r', 'w'], ['a', 'r'], ['p', 'n'], ['l', 'r'], ['c', 't'], ['y', 'n'], ['d', 'y'], ['n', 'a'], ['s', 'y'], ['e', 'r']];
+const own = {}, taken = new Set();
+function made(code, genres, salt = 0) {
+  const n = (k) => Math.floor((Math.sin(code * 12.9898 + k * 78.233 + salt * 3.7) * 43758.5453 % 1 + 1) % 1 * 997), pick = (list, k) => list[n(k) % list.length];
+  const [hats, items, backs] = KIT[genres[0]] || KIT['Семейная'], second = KIT[genres[1]], [bg, body] = PAINT[code % PAINT.length], hat = pick(hats, 1);
+  const face = hat === 'knight' ? 'none' : pick(['glad', 'wink', 'wow', 'calm', 'sly'], 2), item = pick(second && n(5) % 2 ? second[1] : items, 3), scene = pick(backs, 4), key = [bg, hat, item, scene].join();
+  if (taken.has(key) && salt < 40) return made(code, genres, salt + 1);
+  taken.add(key); return [bg, body, face, hat, IT[item] || '', BACK[scene] || ''];
+}
+
+export function cover(code, genres = [], wide = false) {
+  const [bg, body, face, hat, item, back] = G[code] || (own[code] ||= made(code, genres));
   // На тёмном мипле лицо светлое.
   const ink = ['k', 'n', 'd', 'v', 'b', 't', 's', 'g', 'r'].includes(body) ? 'w' : 'k';
   const side = wide && back ? back.replace(/<!--\[-->.*?<!--\]-->/gs, '') : '';
@@ -167,7 +187,7 @@ export function cover(code, wide = false) {
   const inner = `${sides}${back || ''}${meeple(body, face, ink)}${HAT[hat] || ''}${item || ''}`;
   return `<svg class="cover" viewBox="${wide ? '-42 -3 184 103' : '0 0 100 100'}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" style="--bg:${col(bg)}"><path d="M-99 -99H199V199H-99Z" fill="${col(bg)}"/>${inner}</svg>`;
 }
-export const coverColor = (code) => col((G[code] || ['c'])[0]);
+export const coverColor = (code) => col((G[code] || PAINT[code % PAINT.length])[0]);
 
 // Мипл-проводник для шапок экранов, загрузки и пустых мест.
 const POSE = {
@@ -176,4 +196,3 @@ const POSE = {
 };
 export const guide = (pose = 'hello') => `<svg class="guide" viewBox="0 0 100 100" aria-hidden="true">${(POSE[pose] || POSE.hello)()}</svg>`;
 export const pawn = () => `<svg viewBox="12 22 76 77" aria-hidden="true"><path d="${BODY}"/></svg>`;
-export const hasCover = (code) => code in G;

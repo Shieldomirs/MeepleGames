@@ -36,11 +36,19 @@ text = lambda p, s: p.inner_text(s)
 
 
 async def guest(b):
-    p = await page_at(b)
+    p = await page_at(b); paper = "getComputedStyle(document.body).backgroundColor"; light = await p.evaluate(paper)
+    await p.click("[data-act=theme]"); dark = await p.evaluate(paper); await p.reload(); await p.wait_for_selector(".page")
+    ok("тёмная тема включается и переживает перезагрузку", dark != light and await p.evaluate(paper) == dark)
+    await p.click("[data-act=theme]"); ok("светлая тема возвращается", await p.evaluate(paper) == light)
     await p.click("a.start"); await p.click("label:has-text('6') >> nth=0")
     await p.locator("input[name=time]").evaluate("e => { e.value = 2; e.dispatchEvent(new Event('input', {bubbles: true})) }")
     ok("ползунок меняет время", "1 ЧАС" in (await text(p, "legend:has(output)")).upper())
-    await p.click("label:has-text('Хаос')"); await p.click("[data-act=build]"); await p.wait_for_selector(".slot")
+    await p.click("label:has-text('Хаос')"); before = await text(p, "#hint")
+    await p.click("#genres label:has-text('Вечеринка')"); ok("жанр объясняется и сужает выбор", len(await text(p, "#genres")) > 200 and await text(p, "#hint") != before, await text(p, "#hint"))
+    await p.click(".tune summary"); await p.click(".tune label:has-text('Без них')")
+    await p.click("[data-act=build]"); await p.wait_for_selector(".slot")
+    ok("жанр виден в вечере", "вечеринка" in (await text(p, ".hero")).lower())
+    await p.click("[data-act=why] >> nth=0"); ok("«Почему она» показывает факты и характер", await p.locator("dialog .ticks li").count() >= 6); await p.click("[data-act=close]")
     ok("вечер собрался под ответы", "6 человек" in await text(p, ".hero") and "дольше" not in await text(p, ".time"))
     before, url = await text(p, ".slot >> nth=1"), p.url
     await p.click("[data-act=swap] >> nth=1"); await p.click("[data-act=take] >> nth=0"); await p.wait_for_timeout(100)
@@ -57,6 +65,8 @@ async def guest(b):
     await p.click(".slot .btn.dark >> nth=0"); await p.wait_for_selector(".poster")
     ok("вкладка меню не сбивается на карточке", "ПОДБОР" in (await text(p, "#tabs [aria-current]")).upper())
     await p.click(".paws label >> nth=3"); ok("оценка запомнилась", await p.locator(".paws .on").count() == 4)
+    await p.click("[data-act=mark][data-n='1'] >> nth=0"); await p.click("[data-act=mark][data-n='-1'] >> nth=1"); hint = await text(p, "#ratehint")
+    ok("отметки «нравится» и «не нравится» меняют совет", "Чаще" in hint and "Реже" in hint, hint)
     await p.click("[data-k=faq]"); await p.click("summary >> nth=0"); ok("вопросы открываются", await p.locator("details[open]").count() == 1)
     await p.go_back(); await p.wait_for_selector(".slot"); ok("«назад» ведёт к вечеру", names == await p.locator(".slot h2").all_inner_texts())
     await p.reload(); await p.wait_for_selector(".slot"); ok("обновление страницы не теряет вечер", "сохранён" in await text(p, "[data-act=save]"))
@@ -70,12 +80,17 @@ async def guest(b):
 
 async def finder(b):
     p = await page_at(b, "/#/catalog"); n = p.locator(".rows .row")
-    ok("в каталоге все игры", await n.count() == 80)
+    total = int((await text(p, "#found p")).split()[0]); ok("в каталоге все игры, показаны первые сорок", total == 274 and await n.count() == 40, total)
+    await p.click("[data-act=more]"); ok("«Показать ещё» добавляет игры", await n.count() == 80)
     await p.fill("#q", "каркасон"); ok("поиск прощает опечатку", "КАРКАССОН" in (await n.first.inner_text()).upper())
     await p.fill("#q", "ыыыы"); ok("пустой поиск предлагает выход", await p.locator(".empty [data-act=reset]").count() == 1)
-    await p.click("[data-act=reset]"); await p.click("[data-act=filter] >> nth=1"); many = await n.count(); await p.click("[data-act=filter] >> nth=2")
-    ok("фильтры складываются", 0 < await n.count() < many < 80, f"{many} → {await n.count()}")
-    await p.evaluate("scrollTo(0, 500)"); await n.nth(6).click(); await p.wait_for_selector(".poster"); ok("карточка открывается сверху", await p.evaluate("scrollY") == 0)
+    await p.click("[data-act=reset]"); found = lambda: p.evaluate("+document.querySelector('#found p').textContent.split(' ')[0]")
+    await p.click("[data-act=filter]:has-text('Стратегия')"); many = await found(); await p.click("[data-act=allfilters]")
+    await p.click("dialog label:has-text('С миниатюрами')"); await p.click("dialog label:has-text('4 часа и дольше')"); told = await text(p, "#seen"); await p.click("#seen"); few = await found()
+    ok("фильтры складываются", 0 < few < many < total and str(few) in told, f"{total} → {many} → {few}")
+    await p.click("[data-act=allfilters]"); await p.click("[data-act=nofilters]"); await p.click("#seen"); ok("«Сбросить» возвращает всё", await found() == total)
+    await p.goto(BASE + "/#/catalog/" + "Детектив"); await p.wait_for_timeout(80); ok("ссылка на жанр открывает жанр", 9 < await found() < 40)
+    await p.click("[data-act=filter][aria-pressed=true]"); await p.evaluate("scrollTo(0, 500)"); await n.nth(6).click(); await p.wait_for_selector(".poster"); ok("карточка открывается сверху", await p.evaluate("scrollY") == 0)
     await p.click("[data-act=back]"); await p.wait_for_selector("#q"); await p.wait_for_timeout(80)
     ok("«назад» возвращает на то же место", abs(await p.evaluate("scrollY") - 500) < 60, await p.evaluate("scrollY"))
     for bad in ("/#/game/999", "/#/evening/мусор", "/#/evening/4_90_1_0_1_w999", "/#/constructor", "/#/staff"):
@@ -109,8 +124,8 @@ async def rough(b):
         await (route.abort() if broken else route.continue_())
     await p.route("**/games.csv", games); await p.goto(BASE); await p.wait_for_selector("#retry"); broken = False
     await p.click("#retry"); await p.wait_for_selector("a.start"); ok("после обрыва связи помогает «Повторить»", True)
-    q = await ctx.new_page(); head = "Код,Игра,Оригинал,От,До,Лучше,Мин,Макс,Сложность,Настроение,Правила,Коротко,Описание,Подойдёт,Не подойдёт,Совет\n"
-    rows = head + '1,"<img src=x onerror=window.hacked=1>",,2,6,4,10,20,лёгкая,хаос,3,"а, б",в,г,д,\n' + "2,Кривая строка,,,,,,,,,,,,,,\n" + "3,Своя игра,,2,8,4,20,40,средняя,подумать,5,к,о,п,н,\n"
+    q = await ctx.new_page(); head = "Код,Игра,Оригинал,От,До,Лучше,Мин,Макс,Сложность,Правила,Жанры,Дуэль,Коротко,Описание,Подойдёт,Не подойдёт,Совет\n"
+    rows = head + '1,"<img src=x onerror=window.hacked=1>",,2,6,4,10,20,лёгкая,3,Вечеринка,мало,"а, б",в,г,д,\n' + "2,Кривая строка,,,,,,,,,,,,,,,\n" + "3,Своя игра,,2,8,4,20,40,средняя,5,Логика,много,к,о,п,н,\n"
     await q.route("**/games.csv", lambda r: r.fulfill(body=rows, content_type="text/csv")); await q.goto(BASE + "/#/catalog"); await q.wait_for_selector(".row")
     ok("кривая строка таблицы не роняет приложение", await q.locator(".row").count() == 2); ok("текст из таблицы не выполняется как код", not await q.evaluate("window.hacked"))
 
@@ -136,6 +151,28 @@ async def telegram(b):
     ok("Telegram: вечер ушёл в облако", len(json.loads(await p.evaluate("cloud.evenings"))) == 1); sent = (await p.evaluate("calls")); ok("Telegram: «Позвать» открывает выбор чата", any(x.startswith("tg https://t.me/share/url") and "_at-demo" in x for x in sent))
 
 
+async def photos(b):
+    p = await page_at(b); data = await p.evaluate("fetch('data/photos.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))")
+    if not data: return ok("фотографий пока нет", True)
+    code = max(data, key=lambda k: len(data[k])); await p.goto(BASE + "/#/game/" + code); await p.wait_for_selector(".strip img")
+    ok("в карточке есть лента фото", await p.locator(".strip button").count() == len(data[code]))
+    await p.click(".strip button >> nth=1"); at = "(v => Math.round(v.scrollLeft / v.clientWidth))(document.querySelector('.viewer'))"
+    ok("фото открывается то, на которое нажали", await p.evaluate(at) == 1); await p.click("[data-act=flip][data-by='1']"); await p.wait_for_timeout(80); ok("фото листаются", await p.evaluate(at) == 2 % len(data[code]))
+    ok("у каждого фото указан автор", await p.locator(".viewer figcaption a[href^='https://']").count() == len(data[code]))
+    ok("фото загрузились", await p.evaluate("Promise.all([...document.querySelectorAll('.viewer img')].map(i => i.decode().then(() => 1, () => 0))).then(x => x.every(Boolean))"))
+
+
+async def cloud(b):
+    # Нет связи с облаком Telegram: оценка остаётся на устройстве и уходит в облако при следующем открытии.
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}); ctx.set_default_timeout(6000); down = "true"; p = await ctx.new_page()
+    await p.route("https://telegram.org/**", lambda r: r.fulfill(body="", content_type="text/javascript"))
+    await p.add_init_script(FAKE + "const set = Telegram.WebApp.CloudStorage.setItem; Telegram.WebApp.CloudStorage.setItem = (k, v, f) => localStorage.getItem('test_down') ? f('нет сети') : set(k, v, f);")
+    await p.goto(BASE); await p.wait_for_selector(".poster"); await p.evaluate("localStorage.setItem('test_down', '1')")
+    await p.click(".paws label >> nth=4"); await p.wait_for_timeout(100); lost = await p.evaluate("cloud.rates || ''")
+    await p.evaluate("localStorage.removeItem('test_down')"); await p.reload(); await p.wait_for_selector(".poster"); await p.wait_for_timeout(100)
+    ok("Telegram: оценка без связи не теряется и доезжает в облако", lost == "" and '"10":5' in (await p.evaluate("cloud.rates || ''")) and await p.locator(".paws .on").count() == 5)
+
+
 async def locked(b):
     # Встроенное окно, где браузер запретил память и офлайн-режим.
     p = await page_at(b, init="for (const k of ['sessionStorage', 'localStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('нельзя', 'SecurityError') } }); Object.defineProperty(Navigator.prototype, 'serviceWorker', { get() { throw new DOMException('нельзя', 'SecurityError') } });")
@@ -147,7 +184,7 @@ async def locked(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel="chrome")
-        for r, f in zip(await asyncio.gather(*(asyncio.wait_for(f(b), 40) for f in (guest, finder, club, rough, telegram, locked)), return_exceptions=True), ("гость", "каталог", "клуб", "сбои", "telegram", "без памяти")):
+        for r, f in zip(await asyncio.gather(*(asyncio.wait_for(f(b), 40) for f in (guest, finder, club, rough, photos, telegram, cloud, locked)), return_exceptions=True), ("гость", "каталог", "клуб", "сбои", "фото", "telegram", "облако", "без памяти")):
             if isinstance(r, BaseException):
                 ok(f"сценарий «{f}» дошёл до конца", False, f"{type(r).__name__}: {str(r)[:90]} … {str(r)[-420:]}")
         await b.close()

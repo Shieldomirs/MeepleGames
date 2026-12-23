@@ -1,5 +1,5 @@
 // Сначала сеть, чтобы полки и цены были свежими. Нет сети — отдаём последнюю сохранённую копию.
-const CACHE = 'meeple-1';
+const CACHE = 'meeple-2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
