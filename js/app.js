@@ -123,7 +123,7 @@ const screens = {
     const pane = {
       about: () => `<section><h2>Описание</h2><p>${h(g.about)}</p></section><section><h2>Подойдёт, если</h2><p>${h(g.yes)}</p></section><section><h2>Не понравится, если</h2><p>${h(g.no)}</p></section>${g.tip ? `<p class="tip"><b>Совет ведущего.</b> ${h(g.tip)}</p>` : ''}`,
       faq: () => `<div>${faq(g).map(([q, x]) => `<details><summary>${q}</summary><p>${x}</p></details>`).join('')}</div>`,
-      links: () => `<div>${[['play', 'Как играть: видео', `https://www.youtube.com/results?search_query=${encodeURIComponent(`${g.title} настольная игра правила`)}`], ['book', 'Правила текстом', `https://www.google.com/search?q=${encodeURIComponent(`${g.title} настольная игра правила pdf`)}`], ['bars', 'Отзывы на BoardGameGeek', `https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q=${encodeURIComponent(g.orig || g.title)}`]].map(([i, t, u]) => `<button class="go-out" data-act="open" data-url="${h(u)}">${icon(i)}${t}${icon('out')}</button>`).join('')}</div>`,
+      links: () => `<div>${[['play', 'Как играть: видео', `https://www.youtube.com/results?search_query=${encodeURIComponent(`${g.title} настольная игра правила`)}`], ['book', 'Правила текстом', `https://www.google.com/search?q=${encodeURIComponent(`${g.title} настольная игра правила pdf`)}`], ['bars', 'Отзывы на BoardGameGeek', `https://boardgamegeek.com/geeksearch.php?action=search&objecttype=boardgame&q=${encodeURIComponent(g.orig || g.title)}`]].map(([i, t, u]) => `<a class="go-out" target="_blank" rel="noopener" data-act="open" href="${h(u)}">${icon(i)}${t}${icon('out')}</a>`).join('')}</div>`,
     };
     const p = st.club?.places.get(g.id);
     return `<div class="page">${back('overback')}<div class="poster">${cover(g.id, true)}</div>
@@ -134,7 +134,7 @@ const screens = {
       <div class="seg" role="tablist">${[['about', 'Описание'], ['faq', 'Вопросы'], ['links', 'Ссылки']].map(([k, t]) => `<button role="tab" data-act="section" data-k="${k}" aria-selected="${st.section === k}">${t}</button>`).join('')}</div>
       <div class="body" role="tabpanel">${pane[st.section]()}</div>
       <section class="rate"><h2>Играли? Оцените!</h2><p class="small mut" id="ratehint">${rateHint(rate)}</p><div class="paws" role="radiogroup" aria-label="Ваша оценка">${[1, 2, 3, 4, 5].map((n) => `<label class="${n <= rate ? 'on' : ''}"><input type="radio" name="rate" value="${n}" aria-label="${n} из 5"${n === rate ? ' checked' : ''}>${pawn()}</label>`).join('')}</div></section>
-      <button class="btn dark" data-act="open" data-url="${h(shopUrl(g))}" style="min-height:64px">Понравилась игра?<br>Найти в магазине${icon('bag')}</button>
+      <a class="btn dark" target="_blank" rel="noopener" data-act="open" href="${h(shopUrl(g))}" style="min-height:64px">Понравилась игра?<br>Найти в магазине${icon('bag')}</a>
       <button class="btn line mini" data-act="sharegame" data-id="${g.id}">${icon('send')}Отправить игру другу</button>
       ${like.length ? `<h2 style="margin-top:12px">Похожие игры</h2>${shelfRow(like)}` : ''}</div>`;
   },
@@ -286,7 +286,7 @@ const acts = {
   share: () => shareEvening(parse()[1]), sharecode: (b) => shareEvening(b.dataset.code),
   forget: (b) => { const old = st.evenings; st.evenings = old.filter((x) => x.code !== b.dataset.code); tg.write('evenings', st.evenings); show(); say('Вечер удалён', 'Вернуть', () => { st.evenings = old; tg.write('evenings', old); show(); }); },
   sharegame: async (b) => { const g = game(b.dataset.id), res = await tg.share(`Давай сыграем в «${g.title}»? ${g.pitch}`, linkTo(`g_${g.id}`)); if (res === 'copied') say('Ссылка скопирована. Вставьте её в чат.'); if (res === 'failed') say('Не получилось скопировать. Попробуйте ещё раз.'); },
-  open: (b) => tg.open(b.dataset.url),
+  open: (b) => tg.open(b.href),
   section: (b) => { st.section = b.dataset.k; show(true); $(`[data-k=${st.section}]`).focus({ preventScroll: true }); },
   clear: () => { st.query = $('#q').value = ''; $('#found').innerHTML = found(); $('#q').focus(); },
   filter: (b) => { const i = +b.dataset.i; st.filters.has(i) ? st.filters.delete(i) : st.filters.add(i); b.setAttribute('aria-pressed', st.filters.has(i)); tg.buzz('pick'); $('#found').innerHTML = found(); },
@@ -305,7 +305,7 @@ const acts = {
 function paintRange() { const r = $('input[type=range]'); r.style.setProperty('--at', `${r.value / r.max * 100}%`); r.setAttribute('aria-valuetext', span(TIMES[r.value])); }
 
 document.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-act]'); if (b) { ev.preventDefault(); acts[b.dataset.act](b); return; }
+  const b = ev.target.closest('[data-act]'); if (b) { if (b.dataset.act === 'open' && !tg.inTelegram()) return; ev.preventDefault(); acts[b.dataset.act](b); return; }
   if (ev.target === sheet) sheet.close();
   const m = ev.target.closest('.hero .guide'); if (m) { tg.buzz(); m.classList.remove('hopping'); void m.getBoundingClientRect(); m.classList.add('hopping'); }
 });
@@ -338,9 +338,9 @@ async function boot() {
     if (code) st.club = await loadClub(code, games).catch(() => null);
     if (st.club) { tg.write('club', st.club.code); const s = await tg.read('staff', null); if (s?.club === st.club.code) { st.staff = s.ids.filter(game); st.done = new Set(s.done); } }
     window.addEventListener('hashchange', () => show());
-    const fresh = body && !location.hash.startsWith('#/') && sessionStorage.getItem('mg_started') !== body;
+    const fresh = body && !location.hash.startsWith('#/') && tg.tab.get('mg_started') !== body;
     if (fresh) {
-      sessionStorage.setItem('mg_started', body);
+      tg.tab.set('mg_started', body);
       if (kind === 'e') { st.gift = rest; return go(`#/evening/${rest}`, true); }
       if (kind === 'g') return go(`#/game/${rest}`, true);
       if (kind === 'staff') return go('#/staff', true);
@@ -356,4 +356,4 @@ async function boot() {
 boot();
 
 // На складе часто нет связи: последняя загруженная версия открывается и без интернета.
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+try { if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* браузер запретил, работаем без этого */ }

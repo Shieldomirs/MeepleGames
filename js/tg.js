@@ -1,5 +1,7 @@
 // Всё общение с Telegram. В обычном браузере работает то же самое, только без его кнопок и вибрации.
-const inside = /tgWebApp/.test(location.hash + location.search) || !!window.TelegramWebviewProxy || !!sessionStorage.getItem('__telegram__initParams');
+// Память вкладки. Во встроенных окнах браузер может её запретить, тогда просто живём без неё.
+export const tab = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* не страшно */ } } };
+const inside = /tgWebApp/.test(location.hash + location.search) || !!window.TelegramWebviewProxy || !!tab.get('__telegram__initParams');
 let app = null;
 
 const script = (src, ms) => new Promise((done) => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = done; setTimeout(done, ms); document.head.append(s); });

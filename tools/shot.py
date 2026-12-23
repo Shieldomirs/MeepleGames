@@ -19,7 +19,7 @@ async def shot(browser, out, job):
     w, h = map(int, size.groups()) if size else (390, 844)
     began = time.time()
     page = await browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=1.5, is_mobile=w < 700, has_touch=w < 700, color_scheme="dark" if dark else "light", reduced_motion="reduce")
-    page.set_default_timeout(9000)
+    page.set_default_timeout(7000)
     page.on("console", lambda m: m.type == "error" and print(name, "console:", m.text, m.location.get("url")))
     page.on("pageerror", lambda e: print(name, "error:", e))
     try:
@@ -47,8 +47,15 @@ async def main():
 
         async def one(job):
             async with gate:
-                await shot(browser, out, job)
+                try:
+                    await asyncio.wait_for(shot(browser, out, job), 15)
+                except asyncio.TimeoutError:
+                    print(job.split("=")[0], "не снято: страница зависла")
         await asyncio.gather(*map(one, sys.argv[2:]))
-        await browser.close()
+        sys.stdout.flush()
+        try:
+            await asyncio.wait_for(browser.close(), 4)
+        except asyncio.TimeoutError:
+            pass  # Chrome иногда не закрывается сам, снимки уже готовы
 
 asyncio.run(main())

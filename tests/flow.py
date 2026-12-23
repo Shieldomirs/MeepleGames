@@ -135,10 +135,18 @@ async def telegram(b):
     ok("Telegram: вечер ушёл в облако", len(json.loads(await p.evaluate("cloud.evenings"))) == 1); sent = (await p.evaluate("calls")); ok("Telegram: «Позвать» открывает выбор чата", any(x.startswith("tg https://t.me/share/url") and "_at-demo" in x for x in sent))
 
 
+async def locked(b):
+    # Встроенное окно, где браузер запретил память и офлайн-режим.
+    p = await page_at(b, init="for (const k of ['sessionStorage', 'localStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('нельзя', 'SecurityError') } }); Object.defineProperty(Navigator.prototype, 'serviceWorker', { get() { throw new DOMException('нельзя', 'SecurityError') } });")
+    await p.click("a.start"); await p.click("[data-act=build]"); await p.wait_for_selector(".slot"); ok("без памяти браузера вечер собирается", True)
+    await p.click(".slot .btn.dark >> nth=0"); await p.wait_for_selector(".poster"); await p.click("[data-k=links]")
+    ok("внешние ссылки настоящие, а не кнопки", await p.locator("a.go-out[href^='https://']").count() == 3)
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(channel="chrome")
-        for r, f in zip(await asyncio.gather(*(asyncio.wait_for(f(b), 40) for f in (guest, finder, club, rough, telegram)), return_exceptions=True), ("гость", "каталог", "клуб", "сбои", "telegram")):
+        for r, f in zip(await asyncio.gather(*(asyncio.wait_for(f(b), 40) for f in (guest, finder, club, rough, telegram, locked)), return_exceptions=True), ("гость", "каталог", "клуб", "сбои", "telegram", "без памяти")):
             if isinstance(r, BaseException):
                 ok(f"сценарий «{f}» дошёл до конца", False, f"{type(r).__name__}: {str(r)[:90]} … {str(r)[-420:]}")
         await b.close()

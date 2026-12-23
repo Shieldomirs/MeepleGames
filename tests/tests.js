@@ -2,6 +2,7 @@
 import { parseTable, toGame, goodGame, search, upcoming } from '../js/data.js';
 import { evening, swaps, fits, minutes, byPlace, MOODS, TIMES, PEOPLE } from '../js/pick.js';
 import { hasCover } from '../js/covers.js';
+import worker from '../bot/worker.js';
 
 const log = []; let bad = 0;
 const ok = (name, yes, more = '') => { if (!yes) bad++; log.push(`${yes ? '✓' : '✗ ОШИБКА'} ${name}${more ? ` — ${more}` : ''}`); };
@@ -41,4 +42,9 @@ const wed = new Date(2026, 11, 23, 20, 0), ev = upcoming([{ 'Когда': 'ср�
 ok('прошедшие события скрыты, еженедельные перенесены', ev.map((x) => x.title + x.at.getDate()).join() === 'В25,А30');
 const pl = new Map([[1, { shelf: 'B', cell: 2 }], [2, { shelf: 'A', cell: 10 }], [3, { shelf: 'A', cell: 9 }]]);
 ok('обход полок по порядку', [1, 4, 2, 3].sort(byPlace(pl)).join() === '3,2,1,4');
+const hook = (text, secret = 's', type = 'private') => worker.fetch(new Request('https://x.test/', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': secret }, body: JSON.stringify({ message: { text, chat: { id: 7, type } } }) }), { HOOK_SECRET: 's', APP_URL: 'https://app.test/' });
+const btn = async (r) => (await r.json()).reply_markup.inline_keyboard[0][0];
+ok('бот отвечает на /start кнопкой', (await btn(await hook('/start'))).web_app.url === 'https://app.test/');
+ok('бот передаёт приглашение в приложение', (await btn(await hook('/start e_4_90_1_0_1_w17-m72'))).web_app.url.endsWith('?startapp=e_4_90_1_0_1_w17-m72'));
+ok('бот не верит чужим запросам и мусору', (await hook('/start', 'чужой'.length + '')).status === 403 && (await btn(await hook('/start "><b>'))).web_app.url === 'https://app.test/' && (await (await hook('/start', 's', 'group')).text()) === 'ok');
 document.getElementById('out').textContent = `${bad ? `Ошибок: ${bad}` : 'Всё в порядке'}\n\n${log.join('\n')}`; document.title = bad ? 'ОШИБКИ' : 'OK';
