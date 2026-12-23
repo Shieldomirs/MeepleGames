@@ -26,11 +26,7 @@ python tools/serve.py 5191
 
 **5. Вписать имя бота.** В `js/config.js` в поле `bot` указать имя без `@`. После этого «Позвать» и кнопка «поделиться» у игры отправляют ссылки, которые открываются в Telegram.
 
-**6. Картинка для ссылок.** В `index.html` после строки `og:description` добавить строку с полным адресом:
-
-```html
-<meta property="og:image" content="https://имя.github.io/meeple-games/og.png">
-```
+**6. Картинка для ссылок.** В `index.html` в строках `og:url` и `og:image` стоит адрес `https://shieldomirs.github.io/meeple-games/`. Если выложите приложение в другое место, поменяйте его там.
 
 Ссылки для QR-кодов:
 
