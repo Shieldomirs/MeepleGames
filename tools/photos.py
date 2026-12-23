@@ -3,7 +3,7 @@
 python tools/photos.py 81 "File:Название снимка.jpg" ["File:Ещё один.jpg" ...]
 python tools/photos.py --list список.json     # {"81": ["File:…", "File:…"], …}
 
-Первое фото игры становится её превью в списках. Нужен Pillow: pip install pillow
+Фото видны в карточке игры, в списках остаётся рисованная обложка. Нужен Pillow: pip install pillow
 Качаем в один поток и с паузой: Викисклад просит не спешить.
 """
 import html
@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT, SMALL, BOOK = ROOT / "photos", ROOT / "photos/s", ROOT / "data/photos.json"
+OUT, BOOK = ROOT / "photos", ROOT / "data/photos.json"
 FREE = re.compile(r"CC0|CC BY(-SA)? \d|Public domain|FAL", re.I)  # всё, что можно показывать с указанием автора
 WIDE = 960
 
@@ -69,7 +69,6 @@ def add(code, names, infos, book):
         name = f"{code}-{len(shots) + 1}.webp"
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(fetch(info.get("thumburl") or info["url"])))).convert("RGB")
         img.thumbnail((WIDE, WIDE)); img.save(OUT / name, quality=74, method=6)
-        if not shots: ImageOps.fit(img, (240, 240)).save(SMALL / f"{code}.webp", quality=74, method=6)
         shots.append({"f": name, "w": img.width, "h": img.height, "by": by, "lic": lic, "page": info["descriptionurl"].split("?")[0]})
     if shots: book[str(code)] = shots
 
@@ -77,7 +76,7 @@ def add(code, names, infos, book):
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     want = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")) if sys.argv[1] == "--list" else {sys.argv[1]: sys.argv[2:]}
-    SMALL.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     book = json.loads(BOOK.read_text(encoding="utf-8")) if BOOK.exists() else {}
     infos = about([n for names in want.values() for n in names])
     for i, (code, names) in enumerate(want.items(), 1):

@@ -52,7 +52,8 @@ const hero = (pose, title, text, extra = '') => `<header class="hero ${extra}"><
 const themeBtn = () => { const dark = tg.theme() === 'dark'; return `<button class="theme" data-act="theme" aria-label="${dark ? 'Включить светлую тему' : 'Включить тёмную тему'}">${icon(dark ? 'sun' : 'moon')}</button>`; };
 const back = (cls = '') => { const b = stack.length > 1 ? `<button class="back ${cls}" data-act="back">${icon('back')}Назад</button>` : `<a class="back ${cls}" href="#/">${icon('home')}На главную</a>`; return cls ? b : `<div class="topline">${b}${themeBtn()}</div>`; };
 // Картинка игры: настоящее фото, если оно есть, иначе наша рисованная обложка.
-const pic = (g) => (g.photos.length ? `<img src="photos/s/${g.id}.webp" alt="" loading="lazy" width="240" height="240">` : cover(g.id, g.genres));
+// В списках у всех игр рисованная обложка: фото партий в таком размере не читаются, они живут в карточке.
+const pic = (g) => cover(g.id, g.genres);
 const place = (id, cls = 'place') => { const p = st.club?.places.get(id); return p ? `<span class="${cls}">${icon('pin')}Полка ${h(p.shelf)}, ячейка ${p.cell}</span>` : ''; };
 const metaLine = (g) => `<p class="meta"><span>${icon('users')}<span class="sr">Игроков: </span>${seats(g)}</span><span>${icon('clock')}${mins(g)}</span><span>${LEVEL_NAME[g.level]}</span>${g.minis ? `<span>${icon('fig')}миниатюры</span>` : ''}</p>`;
 const row = (g) => `<li><a class="row" href="#/game/${g.id}"><div class="pic">${pic(g)}</div><div><h2 class="name">${h(g.title)}</h2>${metaLine(g)}${st.club ? place(g.id) : `<p>${h(g.pitch)}</p>`}</div></a></li>`;

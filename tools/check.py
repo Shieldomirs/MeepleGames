@@ -72,6 +72,5 @@ for code, shots in photos.items():
     for s in shots:
         if not (ROOT / "photos" / s["f"]).exists(): problems.append(f"data/photos.json: нет файла photos/{s['f']}")
         if not (s["by"] and s["lic"] and s["page"].startswith("https://")): problems.append(f"data/photos.json: у {s['f']} не указан автор или лицензия")
-    if not (ROOT / f"photos/s/{code}.webp").exists(): problems.append(f"data/photos.json: нет превью photos/s/{code}.webp")
 
 print("\n".join(problems) or f"Всё в порядке: {len(games)} игр, {sum(map(len, photos.values()))} фото."); sys.exit(bool(problems))
