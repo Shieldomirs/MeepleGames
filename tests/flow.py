@@ -102,7 +102,8 @@ async def club(b):
 
 async def rough(b):
     # Нет сети, битая таблица, вредный текст в таблице.
-    ctx = await b.new_context(); ctx.set_default_timeout(6000); p = await ctx.new_page(); broken = True
+    # sw.js включается только на https и загружает таблицу сам, мимо подмены, поэтому здесь он отключён.
+    ctx = await b.new_context(service_workers="block"); ctx.set_default_timeout(6000); p = await ctx.new_page(); broken = True
 
     async def games(route):
         await (route.abort() if broken else route.continue_())
