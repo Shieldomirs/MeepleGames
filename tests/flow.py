@@ -164,7 +164,7 @@ async def photos(b):
 
 async def cloud(b):
     # Нет связи с облаком Telegram: оценка остаётся на устройстве и уходит в облако при следующем открытии.
-    ctx = await b.new_context(viewport={"width": 390, "height": 844}); ctx.set_default_timeout(6000); down = "true"; p = await ctx.new_page()
+    ctx = await b.new_context(service_workers="block", viewport={"width": 390, "height": 844}); ctx.set_default_timeout(6000); down = "true"; p = await ctx.new_page()
     await p.route("https://telegram.org/**", lambda r: r.fulfill(body="", content_type="text/javascript"))
     await p.add_init_script(FAKE + "const set = Telegram.WebApp.CloudStorage.setItem; Telegram.WebApp.CloudStorage.setItem = (k, v, f) => localStorage.getItem('test_down') ? f('нет сети') : set(k, v, f);")
     await p.goto(BASE); await p.wait_for_selector(".poster"); await p.evaluate("localStorage.setItem('test_down', '1')")
